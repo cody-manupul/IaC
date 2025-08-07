@@ -1,0 +1,42 @@
+- name: Wait for kube-apiserver port to open
+  wait_for:
+    port: 6443
+    host: 127.0.0.1
+    delay: 10
+    timeout: 120
+    state: started
+  when: inventory_hostname == groups['controllers'][0]
+
+- name: Generate control-plane join command
+  shell: kubeadm token create --print-join-command -v4
+  register: join_output
+  delegate_to: k8s-control
+  run_once: true
+
+- name: Get certificate key
+  shell: kubeadm init phase upload-certs --upload-certs | tail -1
+  register: cert_key
+  delegate_to: k8s-control
+  run_once: true
+
+- name: Set join command fact
+  set_fact:
+    full_join_command: "{{ join_output.stdout }} --control-plane --certificate-key {{ cert_key.stdout }} --cri-socket=unix:///var/run/crio/crio.sock"
+    join_command_worker: "{{ join_output.stdout }} --cri-socket=unix:///var/run/crio/crio.sock"
+  when: inventory_hostname == groups['controllers'][0]
+
+- name: Share join command with all hosts
+  add_host:
+    name: shared_host
+    groups: join_group
+    full_join_command: "{{ full_join_command }}"
+    join_command_worker: "{{ join_command_worker }}"
+  when: inventory_hostname == groups['controllers'][0]
+
+- name: Join other control planes to cluster
+  shell: "{{ hostvars['shared_host'].full_join_command }}"
+  when: inventory_hostname in groups['controllers'][1:]
+
+- name: Join worker nodes to cluster
+  shell: "{{ hostvars['shared_host'].join_command_worker }}"
+  when: inventory_hostname in groups['workers']

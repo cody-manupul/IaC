@@ -1,0 +1,45 @@
+
+- name: Add Kubernetes repo
+  copy:
+    src: k8s.repo
+    dest: /etc/yum.repos.d/k8s.repo
+
+- name: Install kubeadm, kubelet, kubectl
+  dnf:
+    name:
+      - kubelet
+      - kubeadm
+      - kubectl
+    state: present
+
+- name: Enable kubelet
+  systemd:
+    name: kubelet
+    enabled: yes
+    state: stopped
+
+- name: Initialize cluster (single controller)
+  shell: |
+    kubeadm init --apiserver-advertise-address=10.0.2.11 --pod-network-cidr=10.50.0.0/16 --cri-socket=unix:///var/run/crio/crio.sock
+  when: not multi_controller and inventory_hostname == groups['controllers'][0]
+  register: kubeadm_init
+
+- name: Ensure .kube directory exists on the first controller
+  file:
+    path: /root/.kube
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  when: inventory_hostname == groups['controllers'][0]
+
+- name: Copy kubeconfig from first controller to localhost
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: yes
+    owner: root
+    group: root
+    mode: '0700'
+  when: inventory_hostname == groups['controllers'][0]
+  delegate_to: localhost
