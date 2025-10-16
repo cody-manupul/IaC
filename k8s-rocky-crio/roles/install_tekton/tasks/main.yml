@@ -1,7 +1,7 @@
 - name: Add Tekton Helm repo
   shell: helm repo add cdf https://cdfoundation.github.io/tekton-helm-chart/
 
-- name: Create kube-flannel namespace
+- name: Create tekton-pipelines namespace
   kubernetes.core.k8s:
     kubeconfig: /etc/kubernetes/admin.conf
     verify_ssl: false
