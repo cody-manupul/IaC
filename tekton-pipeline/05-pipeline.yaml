@@ -1,0 +1,69 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: blog-app-pipeline
+  namespace: default
+spec:
+  description: CI/CD pipeline for blog application
+  params:
+    - name: git-url
+      type: string
+      description: Git repository URL
+      default: http://gogs-admin:admin1234@10.0.2.15:3000/gogs-admin/blog.git
+    - name: git-revision
+      type: string
+      description: Git revision to checkout
+      default: master
+    - name: image-name
+      type: string
+      description: Container image name
+      default: 10.0.2.15:5000/hello-app
+    - name: image-tag
+      type: string
+      description: Container image tag
+      default: latest
+  workspaces:
+    - name: shared-workspace
+      description: Workspace shared between tasks
+  tasks:
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+    
+    - name: build-and-push
+      taskRef:
+        name: buildah-build-push
+      runAfter:
+        - fetch-source
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: IMAGE
+          value: "$(params.image-name):$(params.image-tag)"
+        - name: DOCKERFILE
+          value: ./Dockerfile
+        - name: TLSVERIFY
+          value: "false"
+    
+    - name: deploy-to-k8s
+      taskRef:
+        name: kubectl-deploy
+      runAfter:
+        - build-and-push
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: MANIFEST_FILE
+          value: k8s-deployment.yaml
+        - name: NAMESPACE
+          value: default

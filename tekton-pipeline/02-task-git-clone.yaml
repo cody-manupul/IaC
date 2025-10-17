@@ -1,0 +1,37 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: git-clone
+  namespace: default
+spec:
+  description: Clone a git repository
+  params:
+    - name: url
+      type: string
+      description: git url to clone
+    - name: revision
+      type: string
+      description: git revision to checkout (branch, tag, sha, ref)
+      default: master
+  workspaces:
+    - name: output
+      description: The git repo will be cloned onto the volume backing this workspace
+  steps:
+    - name: clone
+      image: docker.io/alpine/git:latest
+      script: |
+        #!/bin/sh
+        set -ex
+        
+        echo "Cloning $(params.url) at revision $(params.revision)"
+        
+        # Clean workspace
+        rm -rf $(workspaces.output.path)/*
+        
+        # Clone repository
+        git clone $(params.url) $(workspaces.output.path)/source
+        cd $(workspaces.output.path)/source
+        git checkout $(params.revision)
+        
+        echo "Repository cloned successfully"
+        ls -la $(workspaces.output.path)/source

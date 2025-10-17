@@ -1,0 +1,33 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: kubectl-deploy
+  namespace: default
+spec:
+  description: Deploy application to Kubernetes
+  params:
+    - name: MANIFEST_FILE
+      description: Path to the Kubernetes manifest file
+      type: string
+      default: k8s-deployment.yaml
+    - name: NAMESPACE
+      description: Namespace to deploy to
+      type: string
+      default: default
+  workspaces:
+    - name: source
+      description: Workspace containing the manifest files
+  steps:
+    - name: deploy
+      image: alpine/k8s:1.28.3
+      script: |
+        #!/bin/bash
+        set -ex
+        
+        cd $(workspaces.source.path)/source
+        
+        echo "Deploying to namespace $(params.NAMESPACE)"
+        kubectl apply -f $(params.MANIFEST_FILE) -n $(params.NAMESPACE)
+        
+        echo "Deployment initiated successfully"
+        kubectl get deployments -n $(params.NAMESPACE)

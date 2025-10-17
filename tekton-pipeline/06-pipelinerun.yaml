@@ -1,0 +1,23 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: blog-app-pipeline-run
+  namespace: default
+spec:
+  pipelineRef:
+    name: blog-app-pipeline
+  taskRunTemplate:
+    serviceAccountName: tekton-pipeline-sa
+  workspaces:
+    - name: shared-workspace
+      persistentVolumeClaim:
+        claimName: pipeline-workspace-pvc
+  params:
+    - name: git-url
+      value: http://gogs-admin:admin1234@10.0.2.15:3000/gogs-admin/blog.git
+    - name: git-revision
+      value: master
+    - name: image-name
+      value: 10.0.2.15:5000/hello-app
+    - name: image-tag
+      value: v1.0.0
